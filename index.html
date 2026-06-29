@@ -122,14 +122,38 @@
     </div>
 
     <script>
+        // --- Shared Utilities ---
+        const Storage = {
+            get(key, fallback = '') { return localStorage.getItem(key) ?? fallback; },
+            set(key, val) { localStorage.setItem(key, val); },
+            getJSON(key, fallback = null) {
+                try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+                catch { return fallback; }
+            },
+            setJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+        };
+
+        function $(id) { return document.getElementById(id); }
+
+        function getCurrentChat() {
+            return chats.find(c => c.id === currentChatId);
+        }
+
+        function toggleModal(id) {
+            const el = $(id);
+            const isHidden = el.classList.contains('hidden');
+            el.classList.toggle('hidden', !isHidden);
+            el.classList.toggle('flex', isHidden);
+        }
+
         // --- State Management ---
         let config = {
-            apiKey: localStorage.getItem('ai_apiKey') || '',
-            model: localStorage.getItem('ai_model') || 'google/gemini-pro'
+            apiKey: Storage.get('ai_apiKey'),
+            model: Storage.get('ai_model', 'google/gemini-pro')
         };
         
         // Chat history schema: [{ id: string, title: string, messages: [{ role: 'user'|'assistant', content: string }] }]
-        let chats = JSON.parse(localStorage.getItem('ai_chats')) || [];
+        let chats = Storage.getJSON('ai_chats', []);
         let currentChatId = null;
         let isGenerating = false;
 
@@ -145,40 +169,32 @@
             }
             
             // Populate settings modal with saved values
-            document.getElementById('apiKeyInput').value = config.apiKey;
-            document.getElementById('modelInput').value = config.model;
+            $('apiKeyInput').value = config.apiKey;
+            $('modelInput').value = config.model;
         });
 
         // --- Settings & UI Toggles ---
         function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            sidebar.classList.toggle('hidden');
+            $('sidebar').classList.toggle('hidden');
         }
 
         function toggleSettings() {
-            const modal = document.getElementById('settingsModal');
-            if (modal.classList.contains('hidden')) {
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            } else {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }
+            toggleModal('settingsModal');
         }
 
         function saveSettings() {
-            config.apiKey = document.getElementById('apiKeyInput').value.trim();
-            config.model = document.getElementById('modelInput').value.trim();
+            config.apiKey = $('apiKeyInput').value.trim();
+            config.model = $('modelInput').value.trim();
             
-            localStorage.setItem('ai_apiKey', config.apiKey);
-            localStorage.setItem('ai_model', config.model);
+            Storage.set('ai_apiKey', config.apiKey);
+            Storage.set('ai_model', config.model);
             
             updateModelDisplay();
             toggleSettings();
         }
 
         function updateModelDisplay() {
-            const display = document.getElementById('currentModelDisplay');
+            const display = $('currentModelDisplay');
             display.textContent = config.model || 'No Model Set';
             display.classList.toggle('text-red-400', !config.apiKey);
             display.classList.toggle('text-green-400', !!config.apiKey);
@@ -211,12 +227,12 @@
 
         function loadChat(chatId) {
             currentChatId = chatId;
-            const chat = chats.find(c => c.id === chatId);
+            const chat = getCurrentChat();
             
             // UI Updates
-            document.getElementById('welcomeScreen').classList.toggle('hidden', chat.messages.length > 0);
-            document.getElementById('messagesWrapper').classList.toggle('hidden', chat.messages.length === 0);
-            document.getElementById('messagesWrapper').innerHTML = '';
+            $('welcomeScreen').classList.toggle('hidden', chat.messages.length > 0);
+            $('messagesWrapper').classList.toggle('hidden', chat.messages.length === 0);
+            $('messagesWrapper').innerHTML = '';
             
             chat.messages.forEach(msg => appendMessageToUI(msg.role, msg.content));
             renderSidebar(); // highlight active
@@ -224,11 +240,11 @@
         }
 
         function saveChats() {
-            localStorage.setItem('ai_chats', JSON.stringify(chats));
+            Storage.setJSON('ai_chats', chats);
         }
 
         function renderSidebar() {
-            const list = document.getElementById('chatHistoryList');
+            const list = $('chatHistoryList');
             list.innerHTML = '';
             
             chats.forEach(chat => {
@@ -258,7 +274,7 @@
         async function sendMessage() {
             if (isGenerating) return;
             
-            const inputEl = document.getElementById('userInput');
+            const inputEl = $('userInput');
             const content = inputEl.value.trim();
             if (!content) return;
 
@@ -272,13 +288,13 @@
             inputEl.value = '';
             inputEl.style.height = 'auto'; // reset resize
             
-            const currentChat = chats.find(c => c.id === currentChatId);
+            const currentChat = getCurrentChat();
             
             // Generate title based on first message
             if (currentChat.messages.length === 0) {
                 currentChat.title = content.substring(0, 30) + (content.length > 30 ? '...' : '');
-                document.getElementById('welcomeScreen').classList.add('hidden');
-                document.getElementById('messagesWrapper').classList.remove('hidden');
+                $('welcomeScreen').classList.add('hidden');
+                $('messagesWrapper').classList.remove('hidden');
                 renderSidebar();
             }
 
@@ -290,7 +306,7 @@
 
             // 2. Prepare for AI Response
             isGenerating = true;
-            document.getElementById('sendBtn').disabled = true;
+            $('sendBtn').disabled = true;
             
             // Create empty assistant message wrapper for streaming/loading
             const msgId = 'msg-' + Date.now();
@@ -331,23 +347,23 @@
                 currentChat.messages.push({ role: 'assistant', content: aiResponse });
                 saveChats();
                 
-                const responseContainer = document.getElementById(msgId);
+                const responseContainer = $(msgId);
                 // Parse markdown safely
                 responseContainer.innerHTML = marked.parse(aiResponse);
 
             } catch (error) {
-                const responseContainer = document.getElementById(msgId);
+                const responseContainer = $(msgId);
                 responseContainer.innerHTML = `<span class="text-red-400"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Error: ${error.message}</span>`;
             } finally {
                 isGenerating = false;
-                document.getElementById('sendBtn').disabled = false;
+                $('sendBtn').disabled = false;
                 scrollToBottom();
             }
         }
 
         // --- Helpers ---
         function appendMessageToUI(role, content, forceId = null) {
-            const wrapper = document.getElementById('messagesWrapper');
+            const wrapper = $('messagesWrapper');
             const msgDiv = document.createElement('div');
             msgDiv.className = `flex gap-4 w-full ${role === 'user' ? 'justify-end' : 'justify-start'}`;
             
@@ -361,7 +377,7 @@
         }
 
         function scrollToBottom() {
-            const container = document.getElementById('chatContainer');
+            const container = $('chatContainer');
             container.scrollTop = container.scrollHeight;
         }
 
