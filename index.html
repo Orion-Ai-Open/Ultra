@@ -129,7 +129,17 @@
         };
         
         // Chat history schema: [{ id: string, title: string, messages: [{ role: 'user'|'assistant', content: string }] }]
-        let chats = JSON.parse(localStorage.getItem('ai_chats')) || [];
+        let chats = [];
+        try {
+            const stored = localStorage.getItem('ai_chats');
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                chats = Array.isArray(parsed) ? parsed : [];
+            }
+        } catch (e) {
+            console.error('Failed to parse stored chat history, resetting:', e);
+            localStorage.removeItem('ai_chats');
+        }
         let currentChatId = null;
         let isGenerating = false;
 
@@ -212,6 +222,12 @@
         function loadChat(chatId) {
             currentChatId = chatId;
             const chat = chats.find(c => c.id === chatId);
+
+            if (!chat) {
+                console.error('Chat not found:', chatId);
+                createNewChat();
+                return;
+            }
             
             // UI Updates
             document.getElementById('welcomeScreen').classList.toggle('hidden', chat.messages.length > 0);
@@ -320,11 +336,22 @@
                 });
 
                 if (!response.ok) {
-                    const errData = await response.json();
-                    throw new Error(errData.error?.message || 'API request failed');
+                    let errorMessage = `API request failed (HTTP ${response.status})`;
+                    try {
+                        const errData = await response.json();
+                        if (errData.error?.message) {
+                            errorMessage = errData.error.message;
+                        }
+                    } catch (parseErr) {
+                        // Response body wasn't valid JSON; use the status-based message
+                    }
+                    throw new Error(errorMessage);
                 }
 
                 const data = await response.json();
+                if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+                    throw new Error('Unexpected API response structure: no choices returned');
+                }
                 const aiResponse = data.choices[0].message.content;
 
                 // 4. Update state and UI with final response
