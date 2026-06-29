@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Orion AI</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js" integrity="sha384-eEu5CTj3qGvu9PdJuS+YlkNi7d2XxQROAFYOr59zgObtlcux1ae1Il3u7jvdCSWu" crossorigin="anonymous"></script>
     
     <script>
         tailwind.config = {
@@ -122,6 +123,17 @@
     </div>
 
     <script>
+        // --- Security: configure marked to sanitize HTML via DOMPurify ---
+        marked.setOptions({
+            renderer: new marked.Renderer(),
+            breaks: false,
+            gfm: true
+        });
+
+        function sanitizeAndParse(raw) {
+            return DOMPurify.sanitize(marked.parse(raw));
+        }
+
         // --- State Management ---
         let config = {
             apiKey: localStorage.getItem('ai_apiKey') || '',
@@ -238,8 +250,8 @@
                 
                 btn.innerHTML = `
                     <i class="fa-regular fa-message opacity-70"></i>
-                    <span class="flex-1 truncate">${chat.title}</span>
-                    <i class="fa-solid fa-trash opacity-0 group-hover:opacity-100 hover:text-red-400 transition-opacity" onclick="deleteChat(event, '${chat.id}')"></i>
+                    <span class="flex-1 truncate">${escapeHTML(chat.title)}</span>
+                    <i class="fa-solid fa-trash opacity-0 group-hover:opacity-100 hover:text-red-400 transition-opacity" onclick="deleteChat(event, '${escapeHTML(chat.id)}')"></i>
                 `;
                 btn.onclick = () => loadChat(chat.id);
                 list.appendChild(btn);
@@ -333,11 +345,11 @@
                 
                 const responseContainer = document.getElementById(msgId);
                 // Parse markdown safely
-                responseContainer.innerHTML = marked.parse(aiResponse);
+                responseContainer.innerHTML = sanitizeAndParse(aiResponse);
 
             } catch (error) {
                 const responseContainer = document.getElementById(msgId);
-                responseContainer.innerHTML = `<span class="text-red-400"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Error: ${error.message}</span>`;
+                responseContainer.innerHTML = `<span class="text-red-400"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Error: ${escapeHTML(error.message)}</span>`;
             } finally {
                 isGenerating = false;
                 document.getElementById('sendBtn').disabled = false;
@@ -354,7 +366,7 @@
             const innerContent = role === 'user' 
                 ? `<div class="bg-gray-800 text-white px-5 py-3 rounded-2xl rounded-br-sm max-w-[85%] whitespace-pre-wrap">${escapeHTML(content)}</div>`
                 : `<div class="w-8 h-8 rounded-full bg-blue-500/20 text-blue-400 flex-shrink-0 flex items-center justify-center mt-1 border border-blue-500/30"><i class="fa-solid fa-circle-nodes text-sm"></i></div>
-                   <div id="${forceId}" class="prose prose-invert max-w-[85%] text-gray-200">${marked.parse(content)}</div>`;
+                   <div id="${forceId}" class="prose prose-invert max-w-[85%] text-gray-200">${sanitizeAndParse(content)}</div>`;
 
             msgDiv.innerHTML = innerContent;
             wrapper.appendChild(msgDiv);
