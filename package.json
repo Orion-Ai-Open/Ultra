@@ -1,0 +1,23 @@
+{
+  "name": "ultra",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "jest",
+    "test:js": "jest",
+    "test:py": "pytest tests/test_video_utils.py -v"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Orion AI - Chat interface and video generation utilities",
+  "devDependencies": {
+    "@jest/globals": "^30.4.1",
+    "jest": "^30.4.2",
+    "jest-environment-jsdom": "^30.4.1"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": ["**/tests/**/*.test.js"]
+  }
+}
